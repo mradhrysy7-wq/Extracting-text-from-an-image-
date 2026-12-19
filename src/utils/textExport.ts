@@ -87,6 +87,11 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#039;');
 }
 
+export type PdfPaperSize = 'a4' | 'a5' | 'letter';
+export type PdfOrientation = 'portrait' | 'landscape';
+export type PdfMarginSize = 'none' | 'small' | 'normal' | 'wide';
+export type PdfFontFamily = 'cairo' | 'ibm' | 'tajawal' | 'amiri';
+
 export interface PdfBackgroundPreset {
   id: string;
   name: string;
@@ -95,14 +100,97 @@ export interface PdfBackgroundPreset {
 }
 
 export const PDF_BACKGROUND_PRESETS: PdfBackgroundPreset[] = [
-  { id: 'white', name: 'أبيض ناصع (افتراضي)', color: '#ffffff', isDark: false },
+  { id: 'white', name: 'أبيض ناصع', color: '#ffffff', isDark: false },
   { id: 'parchment', name: 'ورق بردي دافئ', color: '#fef9c3', isDark: false },
-  { id: 'sepia', name: 'بيج كلاسيكي (Sepia)', color: '#fbf7ee', isDark: false },
+  { id: 'sepia', name: 'بيج كلاسيكي', color: '#fbf7ee', isDark: false },
   { id: 'amber', name: 'عاجي ناعم', color: '#fef3c7', isDark: false },
-  { id: 'gray', name: 'رمادي مكتبي هادئ', color: '#f1f5f9', isDark: false },
+  { id: 'gray', name: 'رمادي مكتبي', color: '#f1f5f9', isDark: false },
   { id: 'ice', name: 'ثلجي سماوي', color: '#e0f2fe', isDark: false },
-  { id: 'night', name: 'ليلي داكن (Slate)', color: '#1e293b', isDark: true },
-  { id: 'black', name: 'أسود فاحم (OLED)', color: '#090d16', isDark: true },
+  { id: 'night', name: 'ليلي داكن', color: '#1e293b', isDark: true },
+  { id: 'black', name: 'أسود فاحم', color: '#090d16', isDark: true },
+];
+
+export const PDF_PAPER_DIMENSIONS_MM: Record<
+  PdfPaperSize,
+  { width: number; height: number; label: string; meta: string }
+> = {
+  a4: { width: 210, height: 297, label: 'A4', meta: '210 × 297 مم' },
+  a5: { width: 148, height: 210, label: 'A5', meta: '148 × 210 مم' },
+  letter: { width: 216, height: 279, label: 'Letter', meta: '216 × 279 مم' },
+};
+
+export const PDF_MARGIN_MM: Record<PdfMarginSize, number> = {
+  none: 0,
+  small: 6,
+  normal: 14,
+  wide: 22,
+};
+
+export const PDF_MARGIN_LABEL: Record<PdfMarginSize, { label: string; meta: string }> = {
+  none: { label: 'بدون', meta: '0 مم' },
+  small: { label: 'صغيرة', meta: '6 مم' },
+  normal: { label: 'عادية', meta: '14 مم' },
+  wide: { label: 'واسعة', meta: '22 مم' },
+};
+
+export const PDF_FONT_OPTIONS: Array<{
+  id: PdfFontFamily;
+  label: string;
+  subtitle: string;
+  cssFamily: string;
+}> = [
+  { id: 'cairo', label: 'Cairo', subtitle: 'عصري واضح', cssFamily: "'Cairo', 'Segoe UI', Tahoma, sans-serif" },
+  { id: 'ibm', label: 'IBM Plex', subtitle: 'أعمال وتقارير', cssFamily: "'IBM Plex Sans Arabic', 'Cairo', sans-serif" },
+  { id: 'tajawal', label: 'Tajawal', subtitle: 'هندسي خفيف', cssFamily: "'Tajawal', 'Cairo', sans-serif" },
+  { id: 'amiri', label: 'Amiri', subtitle: 'نسخي للكتب', cssFamily: "'Amiri', 'Traditional Arabic', serif" },
+];
+
+export function getPdfFontCss(fontFamily: PdfFontFamily = 'cairo'): string {
+  return PDF_FONT_OPTIONS.find((f) => f.id === fontFamily)?.cssFamily || PDF_FONT_OPTIONS[0].cssFamily;
+}
+
+export interface PdfTextTemplate {
+  id: string;
+  name: string;
+  backgroundColor: string;
+  textColor: string;
+  accentColor: string;
+  fontFamily: PdfFontFamily;
+}
+
+export const PDF_TEXT_TEMPLATES: PdfTextTemplate[] = [
+  {
+    id: 'classic',
+    name: 'كلاسيكي رسمي',
+    backgroundColor: '#ffffff',
+    textColor: '#1e293b',
+    accentColor: '#065f46',
+    fontFamily: 'cairo',
+  },
+  {
+    id: 'book',
+    name: 'دافئ للكتب',
+    backgroundColor: '#fbf7ee',
+    textColor: '#2c1d11',
+    accentColor: '#92400e',
+    fontFamily: 'amiri',
+  },
+  {
+    id: 'modern',
+    name: 'عصري هادئ',
+    backgroundColor: '#f1f5f9',
+    textColor: '#0f172a',
+    accentColor: '#0f766e',
+    fontFamily: 'ibm',
+  },
+  {
+    id: 'night',
+    name: 'ليلي فاخر',
+    backgroundColor: '#1e293b',
+    textColor: '#f1f5f9',
+    accentColor: '#2dd4bf',
+    fontFamily: 'tajawal',
+  },
 ];
 
 export function isDarkColor(hexColor: string): boolean {
@@ -119,12 +207,30 @@ export function isDarkColor(hexColor: string): boolean {
   return yiq < 128;
 }
 
+export function getPdfContrastDefaults(backgroundColor: string) {
+  const isDark = isDarkColor(backgroundColor);
+  return {
+    isDark,
+    textColor: isDark ? '#f1f5f9' : '#1e293b',
+    accentColor: isDark ? '#2dd4bf' : '#065f46',
+    metaColor: isDark ? '#94a3b8' : '#64748b',
+    borderColor: isDark ? '#334155' : '#cbd5e1',
+    dividerColor: isDark ? '#334155' : '#e2e8f0',
+  };
+}
+
 export interface WhitePagePdfOptions {
   title?: string;
   text: string;
   fontSize?: 'small' | 'medium' | 'large';
   lineHeight?: 'compact' | 'normal' | 'relaxed';
   alignment?: 'right' | 'center' | 'justify';
+  fontFamily?: PdfFontFamily;
+  textColor?: string;
+  accentColor?: string;
+  pageSize?: PdfPaperSize;
+  orientation?: PdfOrientation;
+  margin?: PdfMarginSize;
   includeDate?: boolean;
   includeHeader?: boolean;
   imageThumbnail?: string | null;
@@ -138,27 +244,38 @@ export function exportWhitePagePdf(options: WhitePagePdfOptions) {
     fontSize = 'medium',
     lineHeight = 'normal',
     alignment = 'right',
+    fontFamily = 'cairo',
+    textColor: customTextColor,
+    accentColor: customAccentColor,
+    pageSize = 'a4',
+    orientation = 'portrait',
+    margin = 'normal',
     includeDate = true,
     includeHeader = true,
     imageThumbnail = null,
     backgroundColor = '#ffffff',
   } = options;
 
-  const isDark = isDarkColor(backgroundColor);
-  const textColor = isDark ? '#f8fafc' : '#111827';
-  const bodyTextColor = isDark ? '#e2e8f0' : '#1e293b';
-  const headerBrandColor = isDark ? '#2dd4bf' : '#0f766e';
-  const metaColor = isDark ? '#94a3b8' : '#64748b';
-  const borderColor = isDark ? '#334155' : '#e2e8f0';
+  const defaults = getPdfContrastDefaults(backgroundColor);
+  const bodyTextColor = customTextColor || defaults.textColor;
+  const headerBrandColor = customAccentColor || defaults.accentColor;
+  const metaColor = defaults.metaColor;
+  const borderColor = defaults.dividerColor;
+  const fontCss = getPdfFontCss(fontFamily);
+
+  const paperDim = PDF_PAPER_DIMENSIONS_MM[pageSize] || PDF_PAPER_DIMENSIONS_MM.a4;
+  const pageSizeCss = `${pageSize === 'letter' ? 'letter' : pageSize.toUpperCase()} ${orientation}`;
+  const marginMm = margin === 'none' ? 4 : PDF_MARGIN_MM[margin];
+  const containerMaxWidth = orientation === 'landscape' ? '1060px' : `${Math.round((paperDim.width / 210) * 800)}px`;
 
   const fontSizes = {
-    small: '13pt',
-    medium: '15pt',
-    large: '18pt',
+    small: '12.5pt',
+    medium: '14.5pt',
+    large: '17.5pt',
   };
 
   const lineHeights = {
-    compact: '1.6',
+    compact: '1.55',
     normal: '1.9',
     relaxed: '2.3',
   };
@@ -168,19 +285,19 @@ export function exportWhitePagePdf(options: WhitePagePdfOptions) {
     <html dir="rtl" lang="ar">
     <head>
       <meta charset="utf-8">
-      <title>${title || 'مستند PDF صفحة بيضاء'}</title>
+      <title>${escapeHtml(title || 'مستند PDF')}</title>
       <link rel="preconnect" href="https://fonts.googleapis.com">
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-      <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+      <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
       <style>
         @page {
-          size: A4 portrait;
-          margin: 20mm 18mm 20mm 18mm;
+          size: ${pageSizeCss};
+          margin: ${marginMm}mm;
         }
         @media print {
           html, body {
             background-color: ${backgroundColor} !important;
-            color: ${textColor} !important;
+            color: ${bodyTextColor} !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
@@ -192,6 +309,7 @@ export function exportWhitePagePdf(options: WhitePagePdfOptions) {
             border: none !important;
             padding: 0 !important;
             margin: 0 !important;
+            max-width: none !important;
             background: ${backgroundColor} !important;
           }
         }
@@ -200,18 +318,21 @@ export function exportWhitePagePdf(options: WhitePagePdfOptions) {
         }
         body {
           background-color: ${backgroundColor};
-          color: ${textColor};
-          font-family: 'Cairo', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+          color: ${bodyTextColor};
+          font-family: ${fontCss};
           margin: 0;
-          padding: 30px;
+          padding: ${Math.max(marginMm * 1.4, 16)}px;
           direction: rtl;
           -webkit-font-smoothing: antialiased;
         }
         .page-container {
-          max-width: 800px;
+          max-width: ${containerMaxWidth};
           margin: 0 auto;
           background: ${backgroundColor};
-          min-height: 1000px;
+          min-height: ${orientation === 'landscape' ? '680px' : '960px'};
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
         }
         .header {
           border-bottom: 2px solid ${headerBrandColor};
@@ -220,6 +341,7 @@ export function exportWhitePagePdf(options: WhitePagePdfOptions) {
           display: flex;
           justify-content: space-between;
           align-items: flex-end;
+          gap: 16px;
         }
         .doc-title {
           font-size: 22pt;
@@ -230,7 +352,6 @@ export function exportWhitePagePdf(options: WhitePagePdfOptions) {
         .meta-date {
           font-size: 10pt;
           color: ${metaColor};
-          font-family: sans-serif;
         }
         .thumbnail-container {
           margin-bottom: 20px;
@@ -263,34 +384,36 @@ export function exportWhitePagePdf(options: WhitePagePdfOptions) {
     </head>
     <body>
       <div class="page-container">
-        ${
-          includeHeader
-            ? `
-          <div class="header">
-            <div>
-              ${title ? `<h1 class="doc-title">${escapeHtml(title)}</h1>` : ''}
-              ${includeDate ? `<div class="meta-date">تاريخ الاستخراج: ${new Date().toLocaleDateString('ar-SA')}</div>` : ''}
+        <div>
+          ${
+            includeHeader
+              ? `
+            <div class="header">
+              <div>
+                ${title ? `<h1 class="doc-title">${escapeHtml(title)}</h1>` : ''}
+                ${includeDate ? `<div class="meta-date">تاريخ الاستخراج: ${new Date().toLocaleDateString('ar-SA')}</div>` : ''}
+              </div>
+              <div style="font-size: 10pt; font-weight: bold; color: ${headerBrandColor};">بصيرة OCR</div>
             </div>
-            <div style="font-size: 10pt; font-weight: bold; color: ${headerBrandColor};">بصيرة OCR</div>
-          </div>
-        `
-            : ''
-        }
+          `
+              : ''
+          }
 
-        ${
-          imageThumbnail && imageThumbnail !== 'text_document'
-            ? `
-          <div class="thumbnail-container">
-            <img src="${imageThumbnail}" alt="المستند الأصلي" class="thumbnail-img" />
-          </div>
-        `
-            : ''
-        }
+          ${
+            imageThumbnail && imageThumbnail !== 'text_document'
+              ? `
+            <div class="thumbnail-container">
+              <img src="${imageThumbnail}" alt="المستند الأصلي" class="thumbnail-img" />
+            </div>
+          `
+              : ''
+          }
 
-        <div class="content">${escapeHtml(text)}</div>
+          <div class="content">${escapeHtml(text)}</div>
+        </div>
 
         <div class="footer">
-          <span>مستند نصي رقمي مستخرج بدقة عالية</span>
+          <span>مستند رقمي مُصدَّر عبر بصيرة OCR</span>
           <span>صفحة 1</span>
         </div>
       </div>
@@ -306,13 +429,12 @@ export function exportWhitePagePdf(options: WhitePagePdfOptions) {
     </html>
   `;
 
-  // Use hidden iframe or print window
+  // Use hidden iframe for reliable printing inside sandboxed iframes/popups
   const printWindow = window.open('', '_blank');
   if (printWindow) {
     printWindow.document.write(htmlContent);
     printWindow.document.close();
   } else {
-    // Fallback if popup blocked: create temporary hidden iframe
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
@@ -343,27 +465,44 @@ export function printDocument(text: string, title = 'المستند المستخ
   });
 }
 
+export interface PdfBlobPageOptions {
+  pageSize?: PdfPaperSize;
+  orientation?: PdfOrientation;
+  backgroundColor?: string;
+}
+
 /**
  * Generates an authentic binary PDF Blob (application/pdf) from a rendered DOM element
  * using high-resolution html2canvas and jsPDF for perfect Arabic typography.
  */
-export async function generatePdfBlobFromElement(element: HTMLElement): Promise<Blob> {
+export async function generatePdfBlobFromElement(
+  element: HTMLElement,
+  pageOptions?: PdfBlobPageOptions
+): Promise<Blob> {
+  const pageSize = pageOptions?.pageSize || 'a4';
+  const orientation = pageOptions?.orientation || 'portrait';
+  const backgroundColor = pageOptions?.backgroundColor || '#ffffff';
+
   const canvas = await html2canvas(element, {
     scale: 2, // 2x DPI for ultra-sharp Arabic letters and diacritics
     useCORS: true,
     logging: false,
-    backgroundColor: null, // Allow element's actual background color (white, parchment, sepia, dark, etc.)
+    backgroundColor: backgroundColor,
   });
 
   const pdf = new jsPDF({
-    orientation: 'portrait',
+    orientation,
     unit: 'mm',
-    format: 'a4',
+    format: pageSize,
   });
 
   const imgData = canvas.toDataURL('image/jpeg', 0.95);
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
+
+  // Fill background across page so dark/colored PDFs have zero white bands
+  pdf.setFillColor(backgroundColor);
+  pdf.rect(0, 0, pageWidth, pageHeight, 'F');
 
   const imgWidth = pageWidth;
   const imgHeight = (canvas.height * imgWidth) / canvas.width;
@@ -374,9 +513,11 @@ export async function generatePdfBlobFromElement(element: HTMLElement): Promise<
   pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
   heightLeft -= pageHeight;
 
-  while (heightLeft > 0) {
+  while (heightLeft > 1) {
     position = heightLeft - imgHeight;
     pdf.addPage();
+    pdf.setFillColor(backgroundColor);
+    pdf.rect(0, 0, pageWidth, pageHeight, 'F');
     pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
     heightLeft -= pageHeight;
   }
@@ -385,7 +526,7 @@ export async function generatePdfBlobFromElement(element: HTMLElement): Promise<
 }
 
 /**
- * Creates a complete A4 PDF Blob on-the-fly from WhitePagePdfOptions without needing an open modal.
+ * Creates a complete PDF Blob on-the-fly from WhitePagePdfOptions without needing an open modal.
  */
 export async function createWhitePagePdfBlob(options: WhitePagePdfOptions): Promise<Blob> {
   const {
@@ -394,48 +535,65 @@ export async function createWhitePagePdfBlob(options: WhitePagePdfOptions): Prom
     fontSize = 'medium',
     lineHeight = 'normal',
     alignment = 'right',
+    fontFamily = 'cairo',
+    textColor: customTextColor,
+    accentColor: customAccentColor,
+    pageSize = 'a4',
+    orientation = 'portrait',
+    margin = 'normal',
     includeDate = true,
     includeHeader = true,
     imageThumbnail = null,
     backgroundColor = '#ffffff',
   } = options;
 
-  const isDark = isDarkColor(backgroundColor);
-  const textColor = isDark ? '#f8fafc' : '#111827';
-  const bodyTextColor = isDark ? '#e2e8f0' : '#1e293b';
-  const headerBrandColor = isDark ? '#2dd4bf' : '#0f766e';
-  const metaColor = isDark ? '#94a3b8' : '#64748b';
-  const borderColor = isDark ? '#334155' : '#e2e8f0';
+  const defaults = getPdfContrastDefaults(backgroundColor);
+  const bodyTextColor = customTextColor || defaults.textColor;
+  const headerBrandColor = customAccentColor || defaults.accentColor;
+  const metaColor = defaults.metaColor;
+  const borderColor = defaults.dividerColor;
+  const fontCss = getPdfFontCss(fontFamily);
+
+  const dim = PDF_PAPER_DIMENSIONS_MM[pageSize] || PDF_PAPER_DIMENSIONS_MM.a4;
+  const widthMm = orientation === 'landscape' ? dim.height : dim.width;
+  const heightMm = orientation === 'landscape' ? dim.width : dim.height;
+  // Convert mm to 96dpi px (1mm ≈ 3.7795px)
+  const containerWidthPx = Math.round(widthMm * 3.78);
+  const minHeightPx = Math.round(heightMm * 3.78);
+  const marginPx = margin === 'none' ? 14 : Math.round(PDF_MARGIN_MM[margin] * 3.78);
 
   const fontSizes = {
-    small: '14px',
+    small: '13.5px',
     medium: '16px',
-    large: '19px',
+    large: '19.5px',
   };
 
   const lineHeights = {
-    compact: '1.6',
+    compact: '1.55',
     normal: '1.9',
     relaxed: '2.3',
   };
 
-  // Create temporary container styled identically to an A4 document
   const container = document.createElement('div');
   container.style.position = 'fixed';
   container.style.top = '-99999px';
   container.style.left = '-99999px';
-  container.style.width = '794px'; // 210mm @ 96dpi
+  container.style.width = `${containerWidthPx}px`;
+  container.style.minHeight = `${minHeightPx}px`;
   container.style.backgroundColor = backgroundColor;
-  container.style.color = textColor;
-  container.style.padding = '40px 50px';
+  container.style.color = bodyTextColor;
+  container.style.padding = `${marginPx}px`;
   container.style.direction = 'rtl';
-  container.style.fontFamily = "'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif";
+  container.style.fontFamily = fontCss;
   container.style.boxSizing = 'border-box';
+  container.style.display = 'flex';
+  container.style.flexDirection = 'column';
+  container.style.justifyContent = 'space-between';
 
   let headerHtml = '';
   if (includeHeader) {
     headerHtml = `
-      <div style="border-bottom: 2px solid ${headerBrandColor}; padding-bottom: 12px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end;">
+      <div style="border-bottom: 2px solid ${headerBrandColor}; padding-bottom: 12px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;">
         <div>
           ${title ? `<h1 style="font-size: 24px; font-weight: 800; color: ${headerBrandColor}; margin: 0 0 6px 0;">${escapeHtml(title)}</h1>` : ''}
           ${includeDate ? `<div style="font-size: 13px; color: ${metaColor};">تاريخ الاستخراج: ${new Date().toLocaleDateString('ar-SA')}</div>` : ''}
@@ -455,21 +613,27 @@ export async function createWhitePagePdfBlob(options: WhitePagePdfOptions): Prom
   }
 
   container.innerHTML = `
-    ${headerHtml}
-    ${thumbnailHtml}
-    <div style="font-size: ${fontSizes[fontSize]}; line-height: ${lineHeights[lineHeight]}; text-align: ${alignment}; white-space: pre-wrap; word-break: break-word; color: ${bodyTextColor}; min-height: 400px;">
-      ${escapeHtml(text)}
+    <div>
+      ${headerHtml}
+      ${thumbnailHtml}
+      <div style="font-size: ${fontSizes[fontSize]}; line-height: ${lineHeights[lineHeight]}; text-align: ${alignment}; white-space: pre-wrap; word-break: break-word; color: ${bodyTextColor};">
+        ${escapeHtml(text)}
+      </div>
     </div>
     <div style="margin-top: 40px; padding-top: 10px; border-top: 1px solid ${borderColor}; display: flex; justify-content: space-between; font-size: 11px; color: ${metaColor};">
-      <span>مستند نصي رقمي مستخرج بالذكاء الاصطناعي</span>
-      <span>صفحة 1 من 1</span>
+      <span>مستند رقمي مُصدَّر عبر بصيرة OCR</span>
+      <span>صفحة 1</span>
     </div>
   `;
 
   document.body.appendChild(container);
 
   try {
-    const blob = await generatePdfBlobFromElement(container);
+    const blob = await generatePdfBlobFromElement(container, {
+      pageSize,
+      orientation,
+      backgroundColor,
+    });
     return blob;
   } finally {
     document.body.removeChild(container);
@@ -480,9 +644,9 @@ export interface ImageToPdfOptions {
   imageSrc: string;
   rotation?: number;
   contrastFilter?: 'normal' | 'high_contrast' | 'grayscale' | 'invert';
-  pageSize?: 'a4' | 'fit_image' | 'letter';
-  orientation?: 'auto' | 'portrait' | 'landscape';
-  margin?: 'none' | 'small' | 'normal';
+  pageSize?: PdfPaperSize | 'fit_image';
+  orientation?: 'auto' | PdfOrientation;
+  margin?: PdfMarginSize;
   quality?: 'high' | 'standard' | 'compressed';
   docTitle?: string;
   backgroundColor?: string;
@@ -546,7 +710,7 @@ export async function convertImageToPdfBlob(options: ImageToPdfOptions): Promise
 
   // 2. Setup jsPDF page
   const imgAspect = canvas.width / canvas.height;
-  let finalOrientation: 'portrait' | 'landscape' = 'portrait';
+  let finalOrientation: PdfOrientation = 'portrait';
   if (orientation === 'auto') {
     finalOrientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
   } else {
@@ -556,7 +720,7 @@ export async function convertImageToPdfBlob(options: ImageToPdfOptions): Promise
   let pdf: jsPDF;
 
   if (pageSize === 'fit_image') {
-    // Custom page size matching exact image aspect ratio (0 white bars)
+    // Custom page size matching exact image aspect ratio (0 margins)
     const baseWidth = finalOrientation === 'landscape' ? 297 : 210;
     const computedHeight = baseWidth / imgAspect;
     pdf = new jsPDF({
@@ -572,24 +736,22 @@ export async function convertImageToPdfBlob(options: ImageToPdfOptions): Promise
 
     pdf.addImage(imgData, 'JPEG', 0, 0, baseWidth, computedHeight);
   } else {
-    // Standard A4 or Letter
-    const standardFormat = pageSize === 'letter' ? 'letter' : 'a4';
+    // Standard A4, A5, or Letter
     pdf = new jsPDF({
       orientation: finalOrientation,
       unit: 'mm',
-      format: standardFormat,
+      format: pageSize,
     });
 
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
 
-    // Fill page background color (white, parchment, slate, etc.)
     if (backgroundColor) {
       pdf.setFillColor(backgroundColor);
       pdf.rect(0, 0, pageWidth, pageHeight, 'F');
     }
 
-    const marginMm = margin === 'none' ? 0 : margin === 'small' ? 6 : 15;
+    const marginMm = PDF_MARGIN_MM[margin] ?? 6;
     const availW = pageWidth - marginMm * 2;
     const availH = pageHeight - marginMm * 2;
 

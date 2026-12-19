@@ -43,3 +43,45 @@
 .animate-pulse-glow {
   animation: pulseGlow 2s infinite ease-in-out;
 }
+
+/* Clean thin scrollbar for PDF editor control panel and preview stage */
+.pdf-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+.dark .pdf-scrollbar {
+  scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+}
+.pdf-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.pdf-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.pdf-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+.pdf-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.65);
+}
+.dark .pdf-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.4);
+}
+.dark .pdf-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.6);
+}
+
+/* Neutral studio stage backdrop so both pure white and pure black PDF sheets pop cleanly */
+.pdf-preview-stage {
+  background-color: #e5e9f0;
+  background-image: radial-gradient(rgba(100, 116, 139, 0.22) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.dark .pdf-preview-stage {
+  background-color: #161e2e;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
