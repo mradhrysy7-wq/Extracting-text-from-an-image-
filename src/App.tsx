@@ -29,13 +29,14 @@ import { ResultsWorkspace } from './components/ResultsWorkspace';
 import { CameraModal } from './components/CameraModal';
 import { HelpModal } from './components/HelpModal';
 import { HistoryDrawer } from './components/HistoryDrawer';
-import { LegalModals, LegalModalType } from './components/LegalModals';
 import { CookieBanner } from './components/CookieBanner';
-import { AdBannerSlot } from './components/AdBannerSlot';
 import { AdsenseInfoSections } from './components/AdsenseInfoSections';
 import { Footer } from './components/Footer';
 import { NewTextDocumentModal } from './components/NewTextDocumentModal';
 import { ImageToPdfModal } from './components/ImageToPdfModal';
+import { GuidesList, ArticleDetail } from './components/GuidesView';
+import { StaticPageView, StaticPageType } from './components/StaticPageView';
+import { getArticleBySlug } from './data/articles';
 import { OcrMode, OcrOptions, OcrResultData, ExtractionHistoryItem } from './types/ocr';
 import { optimizeImageForOcr } from './utils/imageOptimizer';
 
@@ -78,7 +79,70 @@ export default function App() {
   const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [isNewTextDocOpen, setIsNewTextDocOpen] = useState(false);
   const [isImageToPdfOpen, setIsImageToPdfOpen] = useState(false);
-  const [activeLegalModal, setActiveLegalModal] = useState<LegalModalType>(null);
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname || '/' : '/'
+  );
+
+  // Sync browser back/forward buttons
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentPath(window.location.pathname || '/');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Dynamically update page title and description for each route
+  useEffect(() => {
+    let pageTitle = 'بصيرة - المستخرج الذكي للنصوص من الصور (OCR) | تحويل الصور إلى نصوص وPDF';
+    let pageDesc =
+      'أداة عربية مجانية لاستخراج وقراءة النصوص من الصور والمستندات والخط اليدوي والفواتير بدقة عالية، مع محرر لتعديل الحروف وتحويل الصور إلى PDF.';
+
+    if (currentPath === '/guides') {
+      pageTitle = 'الدليل والمقالات التعليمية - بصيرة OCR';
+      pageDesc = 'مقالات وأدلة عملية حول استخراج النصوص العربية، قراءة الخط اليدوي، رقمنة الفواتير، وتنسيق ملفات PDF.';
+    } else if (currentPath.startsWith('/guides/')) {
+      const slug = currentPath.replace('/guides/', '').replace(/\/$/, '');
+      const article = getArticleBySlug(slug);
+      if (article) {
+        pageTitle = `${article.shortTitle} - بصيرة OCR`;
+        pageDesc = article.excerpt;
+      }
+    } else if (currentPath === '/about') {
+      pageTitle = 'من نحن - بصيرة OCR';
+      pageDesc = 'تعرف على منصة بصيرة OCR ورسالتنا في تطوير أدوات عربية عملية لرقمنة المستندات والنصوص.';
+    } else if (currentPath === '/privacy') {
+      pageTitle = 'سياسة الخصوصية - بصيرة OCR';
+      pageDesc = 'تفاصيل حماية خصوصية الصور والمستندات وملفات تعريف الارتباط في منصة بصيرة OCR.';
+    } else if (currentPath === '/terms') {
+      pageTitle = 'شروط الاستخدام - بصيرة OCR';
+      pageDesc = 'الشروط والأحكام العامة لاستخدام منصة بصيرة OCR.';
+    } else if (currentPath === '/contact') {
+      pageTitle = 'اتصل بنا - بصيرة OCR';
+      pageDesc = 'تواصل مع فريق منصة بصيرة OCR للاستفسارات والاقتراحات والدعم الفني.';
+    }
+
+    document.title = pageTitle;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute('content', pageDesc);
+  }, [currentPath]);
+
+  const navigate = (path: string) => {
+    const normalized = path.startsWith('/') ? path : `/${path}`;
+    if (window.location.pathname !== normalized) {
+      window.history.pushState({}, '', normalized);
+    }
+    setCurrentPath(normalized);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const staticPages: StaticPageType[] = ['privacy', 'terms', 'about', 'contact'];
+  const activeStaticPage = staticPages.find((p) => currentPath === `/${p}`);
+  const isGuidesIndex = currentPath === '/guides' || currentPath === '/guides/';
+  const articleSlug = currentPath.startsWith('/guides/')
+    ? currentPath.replace('/guides/', '').replace(/\/$/, '')
+    : null;
+  const isHomePage = !activeStaticPage && !isGuidesIndex && !articleSlug;
 
   // Local Extraction History
   const [history, setHistory] = useState<ExtractionHistoryItem[]>(() => {
@@ -312,167 +376,175 @@ export default function App() {
         onOpenHistory={() => setIsHistoryOpen(true)}
         historyCount={history.length}
         onOpenHelp={() => setIsHelpOpen(true)}
-        onReset={handleReset}
-        onOpenNewTextDocument={() => setIsNewTextDocOpen(true)}
+        onReset={() => {
+          handleReset();
+          navigate('/');
+        }}
+        onOpenNewTextDocument={() => {
+          navigate('/');
+          setIsNewTextDocOpen(true);
+        }}
         onOpenImageToPdf={() => setIsImageToPdfOpen(true)}
         hasActiveImage={!!imageDataUrl}
+        onNavigate={navigate}
+        currentPath={currentPath}
       />
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        
-        {/* Hero Banner when no image is loaded */}
-        {!imageDataUrl && (
-          <div className="text-center max-w-3xl mx-auto space-y-3 py-4 animate-in fade-in">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-300 dark:border-emerald-800/80 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>تقنية OCR مدعومة بنماذج Gemini 3.8 الفائقة</span>
-            </div>
+        {isGuidesIndex && <GuidesList onNavigate={navigate} isFullPage={true} />}
 
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
-              استخراج وقراءة النصوص من الصور{' '}
-              <span className="bg-gradient-to-l from-emerald-600 via-teal-600 to-emerald-500 bg-clip-text text-transparent">
-                بدقة واحترافية
-              </span>
-            </h1>
+        {articleSlug && <ArticleDetail slug={articleSlug} onNavigate={navigate} />}
 
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl mx-auto">
-              حوّل أي صورة، وثيقة، فاتورة، أو ملاحظة مكتوبة بخط اليد إلى نص رقمي فوري قابل للنسخ والتعديل والترجمة والنطق الصوتي والتصدير.
-            </p>
+        {activeStaticPage && <StaticPageView page={activeStaticPage} onNavigate={navigate} />}
 
-            {/* Capability highlights pill list */}
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-600 dark:text-slate-400">
-              <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                دقة فائقة للغة العربية مع الحركات
-              </span>
-              <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                التعرف على الخط اليدوي
-              </span>
-              <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                تحويل الجداول والفواتير
-              </span>
-              <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                تصدير إلى Word و TXT وماركداون
-              </span>
-            </div>
-          </div>
-        )}
+        {isHomePage && (
+          <>
+            {/* Hero Banner when no image is loaded */}
+            {!imageDataUrl && (
+              <div className="text-center max-w-3xl mx-auto space-y-3 py-4 animate-in fade-in">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-300 dark:border-emerald-800/80 mb-2">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>تقنية OCR عربية متقدمة للتعرف الضوئي على النصوص</span>
+                </div>
 
-        {/* Error Alert Box */}
-        {errorMessage && (
-          <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs sm:text-sm flex items-start justify-between gap-3 shadow-xs animate-in fade-in">
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold mb-1">تعذر استخراج النص</p>
-                <p className="text-xs leading-relaxed">{errorMessage}</p>
-                {imageDataUrl && (
-                  <button
-                    onClick={handleStartOcr}
-                    disabled={isProcessing}
-                    className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isProcessing ? 'animate-spin' : ''}`} />
-                    إعادة المحاولة الآن
-                  </button>
+                <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+                  استخراج وقراءة النصوص من الصور{' '}
+                  <span className="bg-gradient-to-l from-emerald-600 via-teal-600 to-emerald-500 bg-clip-text text-transparent">
+                    بدقة واحترافية
+                  </span>
+                </h1>
+
+                <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl mx-auto">
+                  حوّل أي صورة، وثيقة، فاتورة، أو ملاحظة مكتوبة بخط اليد إلى نص رقمي فوري قابل للنسخ والتعديل والترجمة والنطق الصوتي والتصدير.
+                </p>
+
+                {/* Capability highlights pill list */}
+                <div className="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+                  <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs font-medium">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                    دقة عالية للغة العربية مع الحركات
+                  </span>
+                  <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs font-medium">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                    التعرف على الخط اليدوي
+                  </span>
+                  <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs font-medium">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                    تحويل الجداول والفواتير
+                  </span>
+                  <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs font-medium">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                    تصدير إلى PDF و Word و TXT
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Error Alert Box */}
+            {errorMessage && (
+              <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs sm:text-sm flex items-start justify-between gap-3 shadow-xs animate-in fade-in">
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold mb-1">تعذر استخراج النص</p>
+                    <p className="text-xs leading-relaxed">{errorMessage}</p>
+                    {imageDataUrl && (
+                      <button
+                        onClick={handleStartOcr}
+                        disabled={isProcessing}
+                        className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isProcessing ? 'animate-spin' : ''}`} />
+                        إعادة المحاولة الآن
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <button
+                  onClick={() => setErrorMessage(null)}
+                  className="p-1 text-rose-400 hover:text-rose-700 dark:hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Upload Zone (shown when no image selected) */}
+            {!imageDataUrl && (
+              <ImageUploader
+                onImageSelected={handleImageSelected}
+                onOpenCamera={() => setIsCameraOpen(true)}
+                onOpenNewTextDocument={() => setIsNewTextDocOpen(true)}
+                onSelectImageForPdf={handleSelectImageForPdf}
+              />
+            )}
+
+            {/* Active Workspace when an image or document is loaded */}
+            {imageDataUrl && (
+              <div className="space-y-4 animate-in fade-in">
+                {/* Image Adjustment Toolbar (Only when working with a real image) */}
+                {imageDataUrl !== 'text_document' && (
+                  <ImageTools
+                    rotation={rotation}
+                    onRotateClockwise={() => setRotation((prev) => (prev + 90) % 360)}
+                    onRotateCounterClockwise={() => setRotation((prev) => (prev - 90 + 360) % 360)}
+                    contrastFilter={contrastFilter}
+                    onChangeFilter={setContrastFilter}
+                    onResetAdjustments={() => {
+                      setRotation(0);
+                      setContrastFilter('normal');
+                    }}
+                    onTriggerZoom={() => setIsZoomOpen(true)}
+                    onConvertToPdf={() => setIsImageToPdfOpen(true)}
+                    imageFileName={imageFileName}
+                    imageDimensions={imageDimensions}
+                  />
+                )}
+
+                {/* OCR Options Bar (Mode selection, toggles, execute button) */}
+                {!ocrResult && !isProcessing && (
+                  <OcrOptionsBar
+                    options={ocrOptions}
+                    onChangeOptions={(updated) => setOcrOptions((prev) => ({ ...prev, ...updated }))}
+                    onStartOcr={handleStartOcr}
+                    isProcessing={isProcessing}
+                  />
+                )}
+
+                {/* Scanning Laser Animation State */}
+                {isProcessing && (
+                  <ScanProgress
+                    imageSrc={imageDataUrl}
+                    rotation={rotation}
+                    contrastFilter={contrastFilter}
+                  />
+                )}
+
+                {/* Results Workspace (Dual view, editor, export, AI tools) */}
+                {ocrResult && !isProcessing && (
+                  <ResultsWorkspace
+                    imageSrc={imageDataUrl}
+                    rotation={rotation}
+                    contrastFilter={contrastFilter}
+                    result={ocrResult}
+                    mode={ocrOptions.mode}
+                    onReExtract={handleStartOcr}
+                    onNewImage={handleReset}
+                    onOpenImageToPdf={() => setIsImageToPdfOpen(true)}
+                  />
                 )}
               </div>
-            </div>
-            <button
-              onClick={() => setErrorMessage(null)}
-              className="p-1 text-rose-400 hover:text-rose-700 dark:hover:text-white"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+            )}
+
+            {/* Rich Informational, Educational Guides & FAQ Sections */}
+            <AdsenseInfoSections onNavigate={navigate} />
+          </>
         )}
-
-        {/* AdSense Top Standard Banner Slot */}
-        <AdBannerSlot slotId="top_banner_slot" />
-
-        {/* Upload Zone (shown when no image selected) */}
-        {!imageDataUrl && (
-          <ImageUploader
-            onImageSelected={handleImageSelected}
-            onOpenCamera={() => setIsCameraOpen(true)}
-            onOpenNewTextDocument={() => setIsNewTextDocOpen(true)}
-            onSelectImageForPdf={handleSelectImageForPdf}
-          />
-        )}
-
-        {/* Active Workspace when an image or document is loaded */}
-        {imageDataUrl && (
-          <div className="space-y-4 animate-in fade-in">
-            
-            {/* Image Adjustment Toolbar (Only when working with a real image) */}
-            {imageDataUrl !== 'text_document' && (
-              <ImageTools
-                rotation={rotation}
-                onRotateClockwise={() => setRotation((prev) => (prev + 90) % 360)}
-                onRotateCounterClockwise={() => setRotation((prev) => (prev - 90 + 360) % 360)}
-                contrastFilter={contrastFilter}
-                onChangeFilter={setContrastFilter}
-                onResetAdjustments={() => {
-                  setRotation(0);
-                  setContrastFilter('normal');
-                }}
-                onTriggerZoom={() => setIsZoomOpen(true)}
-                onConvertToPdf={() => setIsImageToPdfOpen(true)}
-                imageFileName={imageFileName}
-                imageDimensions={imageDimensions}
-              />
-            )}
-
-            {/* OCR Options Bar (Mode selection, toggles, execute button) */}
-            {!ocrResult && !isProcessing && (
-              <OcrOptionsBar
-                options={ocrOptions}
-                onChangeOptions={(updated) => setOcrOptions((prev) => ({ ...prev, ...updated }))}
-                onStartOcr={handleStartOcr}
-                isProcessing={isProcessing}
-              />
-            )}
-
-            {/* Scanning Laser Animation State */}
-            {isProcessing && (
-              <ScanProgress
-                imageSrc={imageDataUrl}
-                rotation={rotation}
-                contrastFilter={contrastFilter}
-              />
-            )}
-
-            {/* Results Workspace (Dual view, editor, export, AI tools) */}
-            {ocrResult && !isProcessing && (
-              <ResultsWorkspace
-                imageSrc={imageDataUrl}
-                rotation={rotation}
-                contrastFilter={contrastFilter}
-                result={ocrResult}
-                mode={ocrOptions.mode}
-                onReExtract={handleStartOcr}
-                onNewImage={handleReset}
-                onOpenImageToPdf={() => setIsImageToPdfOpen(true)}
-              />
-            )}
-
-          </div>
-        )}
-
-        {/* Rich Informational & Educational Sections (Prevents AdSense 'Thin Content' rejection) */}
-        <AdsenseInfoSections />
-
-        {/* AdSense Bottom Standard Banner Slot */}
-        <AdBannerSlot slotId="bottom_banner_slot" />
-
       </main>
 
-      {/* Comprehensive Legal & Policy Compliant Footer */}
-      <Footer onOpenLegal={(type) => setActiveLegalModal(type)} />
+      {/* Footer with real page links */}
+      <Footer onNavigate={navigate} />
 
       {/* Live Camera Modal */}
       <CameraModal
@@ -544,15 +616,9 @@ export default function App() {
         />
       )}
 
-      {/* Mandatory Google AdSense Legal Modals (Privacy, Terms, About, Contact) */}
-      <LegalModals
-        activeModal={activeLegalModal}
-        onClose={() => setActiveLegalModal(null)}
-      />
-
-      {/* Cookie & Advertising Consent Banner */}
+      {/* Cookie & Privacy Consent Banner */}
       <CookieBanner
-        onOpenPrivacy={() => setActiveLegalModal('privacy')}
+        onOpenPrivacy={() => navigate('/privacy')}
       />
 
     </div>

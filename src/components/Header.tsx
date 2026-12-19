@@ -9,7 +9,8 @@ import {
   Camera,
   RotateCcw,
   FileEdit,
-  FileDown
+  FileDown,
+  BookOpen
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -22,6 +23,8 @@ interface HeaderProps {
   onOpenNewTextDocument: () => void;
   onOpenImageToPdf?: () => void;
   hasActiveImage: boolean;
+  onNavigate?: (path: string) => void;
+  currentPath?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -34,13 +37,23 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenNewTextDocument,
   onOpenImageToPdf,
   hasActiveImage,
+  onNavigate,
+  currentPath = '/',
 }) => {
   return (
     <header className="sticky top-0 z-30 backdrop-blur-md bg-white/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 transition-colors">
       <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 overflow-x-hidden">
         
         {/* Brand / Logo */}
-        <div className="flex items-center gap-2 sm:gap-3 cursor-pointer shrink-0" onClick={onReset}>
+        <a
+          href="/"
+          className="flex items-center gap-2 sm:gap-3 cursor-pointer shrink-0"
+          onClick={(e) => {
+            e.preventDefault();
+            onReset();
+            if (onNavigate) onNavigate('/');
+          }}
+        >
           <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 shrink-0">
             <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 animate-pulse" />
           </div>
@@ -49,7 +62,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="font-extrabold text-lg sm:text-xl tracking-tight bg-gradient-to-l from-emerald-600 to-teal-800 dark:from-emerald-400 dark:to-teal-200 bg-clip-text text-transparent">
                 بصيرة
               </span>
-              <span className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+              <span className="hidden sm:inline-block text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                 OCR الذكي
               </span>
             </div>
@@ -57,10 +70,30 @@ export const Header: React.FC<HeaderProps> = ({
               استخراج وقراءة النصوص من الصور ومحرر المستندات وتعديل الحروف
             </p>
           </div>
-        </div>
+        </a>
 
         {/* Action Controls */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          {/* Guides & Articles link */}
+          {onNavigate && (
+            <a
+              href="/guides"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('/guides');
+              }}
+              className={`flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0 border ${
+                currentPath.startsWith('/guides')
+                  ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800'
+                  : 'text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border-transparent'
+              }`}
+              title="الدليل والمقالات التعليمية"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="hidden sm:inline">الدليل</span>
+            </a>
+          )}
+
           {/* New Text Document / Paste Button */}
           <button
             onClick={onOpenNewTextDocument}

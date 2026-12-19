@@ -48,6 +48,89 @@ app.get('/ads.txt', (_req: Request, res: Response) => {
   res.type('text/plain').send(`google.com, ${pubId}, DIRECT, f08c47fec0942fa0\n`);
 });
 
+// SEO robots.txt route
+app.get('/robots.txt', (req: Request, res: Response) => {
+  const host = req.get('host') || `localhost:${PORT}`;
+  const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
+  res
+    .type('text/plain')
+    .send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /view-pdf/\n\nSitemap: ${protocol}://${host}/sitemap.xml\n`);
+});
+
+// Dynamic XML sitemap listing all real pages and guides
+app.get('/sitemap.xml', (req: Request, res: Response) => {
+  const host = req.get('host') || `localhost:${PORT}`;
+  const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
+  const baseUrl = `${protocol}://${host}`;
+  const paths = [
+    '/',
+    '/guides',
+    '/guides/arabic-ocr-guide',
+    '/guides/handwriting-to-text',
+    '/guides/receipts-and-invoices-ocr',
+    '/guides/images-to-pdf-guide',
+    '/guides/arabic-text-cleaning-tips',
+    '/guides/document-privacy-security',
+    '/about',
+    '/privacy',
+    '/terms',
+    '/contact',
+  ];
+  const lastmod = '2026-12-18';
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${paths
+  .map(
+    (p) => `  <url>
+    <loc>${baseUrl}${p}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>${p === '/' || p === '/guides' ? 'weekly' : 'monthly'}</changefreq>
+    <priority>${p === '/' ? '1.0' : p.startsWith('/guides') ? '0.8' : '0.5'}</priority>
+  </url>`
+  )
+  .join('\n')}
+</urlset>`;
+  res.type('application/xml').send(xml);
+});
+
+// Real contact form submission endpoint (validates input and logs message server-side)
+const contactMessages: Array<{
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  createdAt: string;
+}> = [];
+
+app.post('/api/contact', (req: Request, res: Response) => {
+  try {
+    const name = String(req.body?.name || '').trim().slice(0, 120);
+    const email = String(req.body?.email || '').trim().slice(0, 180);
+    const subject = String(req.body?.subject || 'استفسار عام').trim().slice(0, 120);
+    const message = String(req.body?.message || '').trim().slice(0, 3000);
+
+    if (!name || !email || !message) {
+      return res.status(400).json({ error: 'يرجى تعبئة الاسم والبريد الإلكتروني ونص الرسالة.' });
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ error: 'يرجى إدخال بريد إلكتروني صحيح.' });
+    }
+
+    const entry = { name, email, subject, message, createdAt: new Date().toISOString() };
+    contactMessages.push(entry);
+    if (contactMessages.length > 200) {
+      contactMessages.shift();
+    }
+    console.log(`[Contact Form] ${entry.createdAt} | ${subject} | ${name} <${email}>`);
+
+    return res.json({ success: true });
+  } catch (err) {
+    console.error('Error in /api/contact:', err);
+    return res.status(500).json({ error: 'تعذر حفظ الرسالة حالياً.' });
+  }
+});
+
 // OCR Extraction Route
 app.post('/api/ocr', async (req: Request, res: Response) => {
   try {
